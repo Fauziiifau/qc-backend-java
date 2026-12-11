@@ -176,6 +176,19 @@ class FmeaControllerTest {
     }
 
     @Test
+    void riskAnalysisWajibLoginDanTanggalTerbalikDitolak() throws Exception {
+        mvc.perform(get("/api/risk-analysis")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/risk-analysis").header("Authorization", operatorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rules.severityPriority").value(7))
+                .andExpect(jsonPath("$.rules.occurrenceStrict").value(8));
+        mvc.perform(get("/api/risk-analysis").header("Authorization", operatorToken)
+                        .param("startDate", "2026-12-31").param("endDate", "2026-01-01"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
     void hapusItemValidatedOlehOperatorDitolakLewatApi() throws Exception {
         long docId = createDocument();
         MvcResult res = mvc.perform(post("/api/fmea/documents/" + docId + "/items").header("Authorization", operatorToken)

@@ -15,7 +15,8 @@ import java.util.Map;
  * Format error untuk endpoint FMEA: {"message": "...", "errors": {"field": "pesan"}}.
  * Hanya berlaku untuk controller FMEA supaya respons endpoint lama tidak berubah.
  */
-@RestControllerAdvice(assignableTypes = {FmeaController.class, RepairRecommendationController.class})
+@RestControllerAdvice(assignableTypes = {FmeaController.class, RepairRecommendationController.class,
+        RiskAnalysisController.class})
 public class FmeaExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
