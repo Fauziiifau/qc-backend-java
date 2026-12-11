@@ -98,13 +98,13 @@ class RiskAnalysisServiceTest {
 
     @Test
     void occurrenceTinggiDitandaiSesudahFlagSeverity() {
-        item(docA, "Biasa RPN 300", 6, 8, 6, null);  // O=8 belum > 8
+        item(docA, "Biasa RPN 288", 6, 8, 6, null);  // O=8 belum > 8
         item(docA, "Occurrence 9", 3, 9, 2, null);    // 54
         item(docA, "Severity 9", 9, 1, 1, null);      // 9
 
         List<RiskItemRow> items = service.analyze(START, END, partA.getId()).items();
 
-        assertEquals(List.of("Severity 9", "Occurrence 9", "Biasa RPN 300"),
+        assertEquals(List.of("Severity 9", "Occurrence 9", "Biasa RPN 288"),
                 items.stream().map(RiskItemRow::potentialFailureMode).toList());
         assertTrue(items.get(1).occurrenceFlag());
         assertFalse(items.get(2).occurrenceFlag());
