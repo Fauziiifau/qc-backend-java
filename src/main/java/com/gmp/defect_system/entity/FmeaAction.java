@@ -15,6 +15,10 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class FmeaAction {
 
+    public static final String STATUS_OPEN = "OPEN";
+    public static final String STATUS_IN_PROGRESS = "IN_PROGRESS";
+    public static final String STATUS_DONE = "DONE";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -34,7 +38,7 @@ public class FmeaAction {
     private LocalDate targetDate;
 
     @Column(nullable = false, length = 20)
-    private String status = "OPEN"; // OPEN, IN_PROGRESS, DONE
+    private String status = STATUS_OPEN; // OPEN, IN_PROGRESS, DONE
 
     @Column(name = "completed_date")
     private LocalDate completedDate;
@@ -53,6 +57,19 @@ public class FmeaAction {
 
     @Column(name = "rpn_after")
     private Integer rpnAfter;
+
+    // Nilai item saat tindakan selesai, supaya perbandingan sebelum/sesudah tidak bergeser bila item direvisi.
+    @Column(name = "severity_before")
+    private Integer severityBefore;
+
+    @Column(name = "occurrence_before")
+    private Integer occurrenceBefore;
+
+    @Column(name = "detection_before")
+    private Integer detectionBefore;
+
+    @Column(name = "rpn_before")
+    private Integer rpnBefore;
 
     @Column(name = "created_by", length = 100)
     private String createdBy;

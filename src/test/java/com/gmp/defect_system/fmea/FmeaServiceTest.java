@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,7 +59,7 @@ class FmeaServiceTest {
                 FmeaTestData.documentRequest(part.getId(), "FMEA/UJI/002"), "tester");
         FmeaItemResponse item = fmeaService.createItem(doc.id(), FmeaTestData.itemRequest(5, 4, 3), "tester");
 
-        FmeaItemResponse updated = fmeaService.updateItem(item.id(), FmeaTestData.itemRequest(8, 2, 6), "tester");
+        FmeaItemResponse updated = fmeaService.updateItem(item.id(), FmeaTestData.itemRequest(8, 2, 6), "tester", false);
 
         assertEquals(96, updated.rpn());
     }
@@ -150,6 +151,52 @@ class FmeaServiceTest {
 
         fmeaService.deleteItem(item.id(), true);
         assertTrue(fmeaService.getDocument(doc.id()).items().isEmpty());
+    }
+
+    @Test
+    void adminMemvalidasiItem() {
+        Part part = FmeaTestData.part(partRepository, "TEST-VAL-1", "STAY UJI");
+        FmeaDocumentResponse doc = fmeaService.createDocument(
+                FmeaTestData.documentRequest(part.getId(), "FMEA/UJI/009"), "tester");
+        FmeaItemResponse item = fmeaService.createItem(doc.id(), FmeaTestData.itemRequest(5, 4, 3), "tester");
+
+        FmeaItemResponse valid = fmeaService.validateItem(item.id(), "admin_qc");
+        FmeaItemResponse lagi = fmeaService.validateItem(item.id(), "admin_lain");
+
+        assertEquals("VALIDATED", valid.validationStatus());
+        assertEquals("admin_qc", valid.validatedBy());
+        assertTrue(valid.validatedAt() != null);
+        // Validasi ulang tidak mengubah pelaku dan waktu validasi pertama.
+        assertEquals("admin_qc", lagi.validatedBy());
+        assertEquals(valid.validatedAt(), lagi.validatedAt());
+    }
+
+    @Test
+    void itemValidatedHanyaBisaDieditAdminLaluKembaliDraft() {
+        Part part = FmeaTestData.part(partRepository, "TEST-VAL-2", "STAY UJI");
+        FmeaDocumentResponse doc = fmeaService.createDocument(
+                FmeaTestData.documentRequest(part.getId(), "FMEA/UJI/010"), "tester");
+        FmeaItemResponse item = fmeaService.createItem(doc.id(), FmeaTestData.itemRequest(5, 4, 3), "tester");
+        fmeaService.validateItem(item.id(), "admin_qc");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> fmeaService.updateItem(item.id(), FmeaTestData.itemRequest(6, 4, 3), "operator", false));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+
+        FmeaItemResponse edited = fmeaService.updateItem(item.id(), FmeaTestData.itemRequest(6, 4, 3), "admin_qc", true);
+        assertEquals("DRAFT", edited.validationStatus());
+        assertNull(edited.validatedBy());
+        assertEquals(72, edited.rpn());
+    }
+
+    @Test
+    void itemDraftBisaDieditOperator() {
+        Part part = FmeaTestData.part(partRepository, "TEST-VAL-3", "STAY UJI");
+        FmeaDocumentResponse doc = fmeaService.createDocument(
+                FmeaTestData.documentRequest(part.getId(), "FMEA/UJI/011"), "tester");
+        FmeaItemResponse item = fmeaService.createItem(doc.id(), FmeaTestData.itemRequest(5, 4, 3), "tester");
+
+        assertEquals(40, fmeaService.updateItem(item.id(), FmeaTestData.itemRequest(5, 4, 2), "operator", false).rpn());
     }
 
     @Test

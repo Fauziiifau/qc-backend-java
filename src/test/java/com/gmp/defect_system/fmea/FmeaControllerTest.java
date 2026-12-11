@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -186,6 +187,49 @@ class FmeaControllerTest {
                         .param("startDate", "2026-12-31").param("endDate", "2026-01-01"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").exists());
+    }
+
+    private long createItem(long docId) throws Exception {
+        MvcResult res = mvc.perform(post("/api/fmea/documents/" + docId + "/items").header("Authorization", operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(itemJson("5", "4", "3", "Out standar")))
+                .andExpect(status().isCreated()).andReturn();
+        return Long.parseLong(res.getResponse().getContentAsString().replaceAll("^\\{\"id\":(\\d+).*$", "$1"));
+    }
+
+    @Test
+    void validasiHanyaAdmin() throws Exception {
+        long itemId = createItem(createDocument());
+
+        mvc.perform(post("/api/fmea/items/" + itemId + "/validate").header("Authorization", operatorToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/fmea/items/" + itemId + "/validate").header("Authorization", adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.validationStatus").value("VALIDATED"))
+                .andExpect(jsonPath("$.validatedBy").value("uji_admin"));
+        // E4 lewat API: OPERATOR tidak bisa mengedit item Validated.
+        mvc.perform(put("/api/fmea/items/" + itemId).header("Authorization", operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(itemJson("6", "4", "3", "Diubah")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void tindakanWajibIsiDanStatusDikenal() throws Exception {
+        long itemId = createItem(createDocument());
+
+        mvc.perform(post("/api/fmea/items/" + itemId + "/actions").header("Authorization", operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"actionTaken\": \"  \", \"status\": \"OPEN\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.actionTaken").exists());
+        mvc.perform(post("/api/fmea/items/" + itemId + "/actions").header("Authorization", operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"actionTaken\": \"Repair\", \"status\": \"SELESAI\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.status").exists());
+        mvc.perform(post("/api/fmea/items/" + itemId + "/actions").header("Authorization", operatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"actionTaken\": \"Repair jig\", \"status\": \"OPEN\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/fmea/items/" + itemId + "/actions").header("Authorization", operatorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].actionTaken").value("Repair jig"));
     }
 
     @Test

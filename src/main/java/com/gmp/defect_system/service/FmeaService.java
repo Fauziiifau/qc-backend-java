@@ -1,5 +1,6 @@
 package com.gmp.defect_system.service;
 
+import com.gmp.defect_system.dto.FmeaActionResponse;
 import com.gmp.defect_system.dto.FmeaDocumentRequest;
 import com.gmp.defect_system.dto.FmeaDocumentResponse;
 import com.gmp.defect_system.dto.FmeaDocumentSummary;
@@ -7,6 +8,7 @@ import com.gmp.defect_system.dto.FmeaItemRequest;
 import com.gmp.defect_system.dto.FmeaItemResponse;
 import com.gmp.defect_system.dto.FmeaNumberCheck;
 import com.gmp.defect_system.entity.DefectType;
+import com.gmp.defect_system.entity.FmeaAction;
 import com.gmp.defect_system.entity.FmeaDocument;
 import com.gmp.defect_system.entity.FmeaItem;
 import com.gmp.defect_system.entity.FmeaRatingCriteria;
@@ -74,8 +76,13 @@ public class FmeaService {
     @Transactional(readOnly = true)
     public FmeaDocumentResponse getDocument(Long id) {
         FmeaDocument doc = findDocument(id);
+        // Kolom Action Results: tindakan DONE terakhir per item (satu query untuk seluruh dokumen).
+        Map<Long, FmeaActionResponse> hasilTerakhir = new HashMap<>();
+        for (FmeaAction a : actionRepository.findDoneByDocument(id)) {
+            hasilTerakhir.putIfAbsent(a.getItem().getId(), FmeaActionResponse.from(a));
+        }
         List<FmeaItemResponse> items = itemRepository.findByDocumentIdOrdered(id).stream()
-                .map(FmeaItemResponse::from).toList();
+                .map(i -> FmeaItemResponse.from(i, hasilTerakhir.get(i.getId()))).toList();
         return FmeaDocumentResponse.from(doc, items);
     }
 
@@ -101,8 +108,8 @@ public class FmeaService {
     @Transactional
     public void deleteDocument(Long id) {
         FmeaDocument doc = findDocument(id);
-        actionRepository.deleteByDocumentId(doc.getId());
-        // Dihapus lewat entity (bukan bulk JPQL) supaya item yang sudah dimuat ikut terhapus dari persistence context.
+        // Dihapus lewat entity (bukan bulk JPQL) supaya data yang sudah dimuat ikut terhapus dari persistence context.
+        actionRepository.deleteAll(actionRepository.findByDocument(doc.getId()));
         itemRepository.deleteAll(itemRepository.findByDocumentIdOrdered(doc.getId()));
         documentRepository.delete(doc);
     }
@@ -153,13 +160,38 @@ public class FmeaService {
         return FmeaItemResponse.from(itemRepository.save(item));
     }
 
+    /**
+     * Item Validated hanya bisa diedit ADMIN, dan setelah diedit kembali ke Draft (perlu validasi ulang).
+     * Poka-Yoke diubah lewat Risk Analysis dan tidak terkena aturan ini.
+     */
     @Transactional
-    public FmeaItemResponse updateItem(Long itemId, FmeaItemRequest req, String username) {
+    public FmeaItemResponse updateItem(Long itemId, FmeaItemRequest req, String username, boolean isAdmin) {
         FmeaItem item = findItem(itemId);
+        if (FmeaItem.STATUS_VALIDATED.equals(item.getValidationStatus())) {
+            if (!isAdmin) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Item yang sudah divalidasi hanya bisa diedit Admin");
+            }
+            item.setValidationStatus(FmeaItem.STATUS_DRAFT);
+            item.setValidatedBy(null);
+            item.setValidatedAt(null);
+        }
         applyItem(item, req);
         item.setUpdatedBy(username);
         item.setUpdatedAt(LocalDateTime.now());
         return FmeaItemResponse.from(itemRepository.save(item));
+    }
+
+    /** Draft -> Validated. Hak akses ADMIN dicek di WebSecurityConfig. Validasi ulang tidak mengubah apa pun. */
+    @Transactional
+    public FmeaItemResponse validateItem(Long itemId, String username) {
+        FmeaItem item = findItem(itemId);
+        if (!FmeaItem.STATUS_VALIDATED.equals(item.getValidationStatus())) {
+            item.setValidationStatus(FmeaItem.STATUS_VALIDATED);
+            item.setValidatedBy(username);
+            item.setValidatedAt(LocalDateTime.now());
+            itemRepository.save(item);
+        }
+        return FmeaItemResponse.from(item);
     }
 
     /** Item Draft boleh dihapus semua user login; item Validated hanya ADMIN. */
@@ -169,7 +201,7 @@ public class FmeaService {
         if (FmeaItem.STATUS_VALIDATED.equals(item.getValidationStatus()) && !isAdmin) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Item yang sudah divalidasi hanya bisa dihapus Admin");
         }
-        actionRepository.deleteByItemId(itemId);
+        actionRepository.deleteAll(actionRepository.findHistory(itemId));
         itemRepository.delete(item);
     }
 

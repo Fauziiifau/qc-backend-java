@@ -1,5 +1,7 @@
 package com.gmp.defect_system.controller;
 
+import com.gmp.defect_system.dto.FmeaActionRequest;
+import com.gmp.defect_system.dto.FmeaActionResponse;
 import com.gmp.defect_system.dto.FmeaDocumentRequest;
 import com.gmp.defect_system.dto.FmeaDocumentResponse;
 import com.gmp.defect_system.dto.FmeaDocumentSummary;
@@ -7,6 +9,7 @@ import com.gmp.defect_system.dto.FmeaItemRequest;
 import com.gmp.defect_system.dto.FmeaItemResponse;
 import com.gmp.defect_system.dto.FmeaNumberCheck;
 import com.gmp.defect_system.entity.FmeaRatingCriteria;
+import com.gmp.defect_system.service.FmeaActionService;
 import com.gmp.defect_system.service.FmeaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -21,9 +24,11 @@ import java.util.List;
 public class FmeaController {
 
     private final FmeaService fmeaService;
+    private final FmeaActionService actionService;
 
-    public FmeaController(FmeaService fmeaService) {
+    public FmeaController(FmeaService fmeaService, FmeaActionService actionService) {
         this.fmeaService = fmeaService;
+        this.actionService = actionService;
     }
 
     @GetMapping("/criteria")
@@ -78,7 +83,32 @@ public class FmeaController {
     public ResponseEntity<FmeaItemResponse> updateItem(@PathVariable Long itemId,
                                                        @Valid @RequestBody FmeaItemRequest request,
                                                        Authentication auth) {
-        return ResponseEntity.ok(fmeaService.updateItem(itemId, request, auth.getName()));
+        return ResponseEntity.ok(fmeaService.updateItem(itemId, request, auth.getName(), isAdmin(auth)));
+    }
+
+    // Khusus ADMIN, dibatasi di WebSecurityConfig.
+    @PostMapping("/items/{itemId}/validate")
+    public ResponseEntity<FmeaItemResponse> validateItem(@PathVariable Long itemId, Authentication auth) {
+        return ResponseEntity.ok(fmeaService.validateItem(itemId, auth.getName()));
+    }
+
+    @GetMapping("/items/{itemId}/actions")
+    public ResponseEntity<List<FmeaActionResponse>> getActions(@PathVariable Long itemId) {
+        return ResponseEntity.ok(actionService.history(itemId));
+    }
+
+    @PostMapping("/items/{itemId}/actions")
+    public ResponseEntity<FmeaActionResponse> createAction(@PathVariable Long itemId,
+                                                           @Valid @RequestBody FmeaActionRequest request,
+                                                           Authentication auth) {
+        return new ResponseEntity<>(actionService.create(itemId, request, auth.getName()), HttpStatus.CREATED);
+    }
+
+    @PutMapping("/actions/{actionId}")
+    public ResponseEntity<FmeaActionResponse> updateAction(@PathVariable Long actionId,
+                                                           @Valid @RequestBody FmeaActionRequest request,
+                                                           Authentication auth) {
+        return ResponseEntity.ok(actionService.update(actionId, request, auth.getName()));
     }
 
     @DeleteMapping("/items/{itemId}")

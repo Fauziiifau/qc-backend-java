@@ -31,9 +31,14 @@ public record FmeaItemResponse(
         String validatedBy,
         LocalDateTime validatedAt,
         String createdBy,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        FmeaActionResponse actionResult // tindakan DONE terakhir (kolom Action Results), boleh null
 ) {
     public static FmeaItemResponse from(FmeaItem i) {
+        return from(i, null);
+    }
+
+    public static FmeaItemResponse from(FmeaItem i, FmeaActionResponse actionResult) {
         return new FmeaItemResponse(i.getId(), i.getDocument().getId(), i.getSortOrder(), i.getProcessFunction(),
                 i.getRequirement(), i.getPotentialFailureMode(), i.getPotentialEffect(), i.getSeverity(),
                 i.getClassification(), i.getPotentialCause(), i.getControlPreventive(), i.getOccurrence(),
@@ -41,6 +46,7 @@ public record FmeaItemResponse(
                 i.getTargetDate(), i.getPokaYoke(),
                 i.getDefectType() == null ? null : i.getDefectType().getId(),
                 i.getDefectType() == null ? null : i.getDefectType().getName(),
-                i.getValidationStatus(), i.getValidatedBy(), i.getValidatedAt(), i.getCreatedBy(), i.getUpdatedAt());
+                i.getValidationStatus(), i.getValidatedBy(), i.getValidatedAt(), i.getCreatedBy(), i.getUpdatedAt(),
+                actionResult);
     }
 }
