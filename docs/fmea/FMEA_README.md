@@ -12,7 +12,9 @@ docs/fmea/
 │   └── fmea_seed.sql       data awal: kriteria S/O/D, library rekomendasi, 2 dokumen contoh
 └── testing/
     ├── black-box.md        hasil pengujian Black Box (34 skenario)
+    ├── black-box.docx      versi Word dari black-box.md
     ├── sus.md              kuesioner SUS + cara hitung
+    ├── sus.docx            versi Word kuesioner SUS (siap cetak)
     └── sus_rekap.xlsx      rekap skor SUS (rumus otomatis, kosong)
 ```
 
