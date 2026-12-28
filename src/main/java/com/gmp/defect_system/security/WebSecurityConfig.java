@@ -39,6 +39,11 @@ public class WebSecurityConfig {
                         .requestMatchers("/api/auth/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/production-processes", "/api/production-processes/**").authenticated()
                         .requestMatchers("/api/production-processes", "/api/production-processes/**").hasRole("ADMIN")
+                        // FMEA: hapus dokumen, hapus rekomendasi, dan validasi item khusus ADMIN, sisanya cukup login.
+                        .requestMatchers(HttpMethod.DELETE, "/api/fmea/documents/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/fmea/recommendations/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/fmea/items/*/validate").hasRole("ADMIN")
+                        .requestMatchers("/api/fmea/**", "/api/risk-analysis/**").authenticated()
                         .anyRequest().authenticated()
                 );
 
